@@ -393,6 +393,10 @@ class Handler(BaseHTTPRequestHandler):
         token = (self.display.cfg["daemon"].get("token") or "") if self.display else ""
         if not token:
             return True
+        # The hub's own hooks and the DSH plugin connect over loopback: do not
+        # make every local command carry the token. LAN requests still need it.
+        if self.client_address[0] in ("127.0.0.1", "::1"):
+            return True
         return self.headers.get("X-Agent-Token") == token
 
     def _read(self):
@@ -413,9 +417,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path.startswith("/state"):
-            self._json(200, {k: dict(v.state.__dict__, phase=v.effective_phase(),
-                                     tool_count=v.tool_count, last_event=v.last_event)
-                             for k, v in SLOTS.items()})
+            out = {}
+            for key, v in list(SLOTS.items()):
+                with v.lock:                      # POSTs may be writing meanwhile
+                    st = dict(v.state.__dict__)
+                    st["phase"] = v.effective_phase()
+                    st["tool_count"] = v.tool_count
+                    st["last_event"] = v.last_event
+                out[key] = st
+            self._json(200, out)
         elif self.path.startswith("/ping"):
             self._json(200, {"ok": True})
         else:
