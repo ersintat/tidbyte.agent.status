@@ -435,21 +435,19 @@ class Handler(BaseHTTPRequestHandler):
         p = self.path.rstrip("/")
         payload = self._read()
         if not self._auth():
+            print(f"[auth] 401 {self.path} from {self.client_address[0]}", file=sys.stderr, flush=True)
             self._json(401, {"error": "bad token"})
             return
         host = str(payload.get("host") or self.headers.get("X-Agent-Host") or "local")[:10]
-        slot = slot_for(host, "claude")
         if p in ("/agent/hook",):
-            # DSH plugin / Codex watcher: the agent name comes in the payload
+            # DSH plugin: the agent name comes in the payload
             agent = str(payload.get("agent") or "dsh")[:8]
             slot_for(host, agent).apply(payload)
         elif p in ("/claude/hook", "/hook"):
-            slot.apply(collect.parse_claude_hook(payload))
+            slot_for(host, "claude").apply(collect.parse_claude_hook(payload))
         elif p in ("/claude/status", "/status"):
             ev = collect.parse_statusline(payload)
-            print(f"[status] {host} tok={ev.get('tokens_in')}/{ev.get('tokens_out')} "
-                  f"ctx={int((ev.get('context_pct') or 0)*100)}% quota={ev.get('quota')}", flush=True)
-            slot.apply(ev)
+            slot_for(host, "claude").apply(ev)
         elif p in ("/codex/notify", "/codex"):
             cslot = slot_for(host, "codex")
             cslot.apply(collect.parse_codex_notify(payload))
