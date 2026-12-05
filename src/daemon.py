@@ -445,16 +445,12 @@ class Handler(BaseHTTPRequestHandler):
             slot_for(host, agent).apply(payload)
         elif p in ("/claude/hook", "/hook"):
             ev = collect.parse_claude_hook(payload)
-            tp = payload.get("transcript_path") or payload.get("transcriptPath") or ""
-            label = _model_label(collect.claude_transcript_model(tp)) if tp else ""
-            if label:
-                ev["model"] = label
+            ev.update(_claude_transcript_fields(payload))
             slot_for(host, "claude").apply(ev)
         elif p in ("/claude/status", "/status"):
             ev = collect.parse_statusline(payload)
             if not ev.get("model"):
-                tp = payload.get("transcript_path") or ""
-                label = _model_label(collect.claude_transcript_model(tp)) if tp else ""
+                label = _claude_transcript_fields(payload).get("model")
                 if label:
                     ev["model"] = label
             slot_for(host, "claude").apply(ev)
@@ -473,6 +469,26 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
         self.end_headers()
+
+
+def _claude_transcript_fields(payload) -> dict:
+    """Model, context and turn output from the session transcript.
+
+    Hook payloads carry transcript_path; the desktop entrypoint does not run
+    statusLine, so this is the only live source for those numbers.
+    """
+    tp = payload.get("transcript_path") or payload.get("transcriptPath") or ""
+    if not tp:
+        return {}
+    st = collect.claude_transcript_stats(tp) or {}
+    out = {}
+    if st.get("model"):
+        out["model"] = _model_label(st["model"])
+    if st.get("tokens_in"):
+        out["tokens_in"] = st["tokens_in"]
+    if "tokens_out" in st:
+        out["tokens_out"] = st["tokens_out"]
+    return out
 
 
 def _model_label(raw: str) -> str:

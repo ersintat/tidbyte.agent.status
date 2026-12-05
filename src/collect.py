@@ -153,14 +153,14 @@ def parse_statusline(payload: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def claude_transcript_model(transcript_path: str) -> str:
-    """Latest model name from a Claude Code transcript tail.
+def claude_transcript_stats(transcript_path: str) -> Dict[str, Any]:
+    """Model, context size and per-turn output from a Claude Code transcript tail.
 
-    The statusLine carries the model when the client renders one; the desktop
-    entrypoint does not, so the transcript is the reliable source.
+    The statusLine carries these when the client renders one; the desktop
+    entrypoint does not run it, so the transcript is the reliable source.
     """
     if not transcript_path or not os.path.exists(transcript_path):
-        return ""
+        return {}
     try:
         with open(transcript_path, "rb") as fh:
             fh.seek(0, os.SEEK_END)
@@ -168,18 +168,43 @@ def claude_transcript_model(transcript_path: str) -> str:
             fh.seek(max(0, size - 256_000))
             lines = fh.read().decode("utf-8", "ignore").splitlines()
     except Exception:
-        return ""
-    for line in reversed(lines):
+        return {}
+    model = ""
+    ctx = 0
+    turn_out = 0
+    for line in lines:
         try:
             d = json.loads(line)
         except Exception:
             continue
-        if d.get("type") != "assistant":
-            continue
-        m = (d.get("message") or {}).get("model") or ""
-        if m:
-            return str(m)
-    return ""
+        typ = d.get("type")
+        msg = d.get("message") or {}
+        if typ == "user":
+            # A real prompt starts a new turn; tool results do not.
+            content = msg.get("content")
+            real = isinstance(content, str) and content.strip() != ""
+            if isinstance(content, list):
+                real = any(
+                    isinstance(b, dict) and b.get("type") != "tool_result"
+                    for b in content
+                )
+            if real:
+                turn_out = 0
+        elif typ == "assistant":
+            if msg.get("model"):
+                model = str(msg["model"])
+            u = msg.get("usage") or {}
+            if u:
+                ctx = (int(u.get("input_tokens") or 0)
+                       + int(u.get("cache_read_input_tokens") or 0)
+                       + int(u.get("cache_creation_input_tokens") or 0))
+                turn_out += int(u.get("output_tokens") or 0)
+    out: Dict[str, Any] = {"tokens_out": turn_out}
+    if model:
+        out["model"] = model
+    if ctx:
+        out["tokens_in"] = ctx
+    return out
 
 
 def claude_turn_stats(transcript_path: str) -> Dict[str, Any]:
