@@ -203,3 +203,10 @@ loopback'ten bağlandığı için token istemez; LAN'dan gelen isteklerde zorunl
 - Codex tarafı `~/.codex/sessions/**/rollout-*.jsonl` dosyalarını 5 sn'de bir
   izler; `notify` gerekmez. Eski `.jsonl.zst` oturumları için `zstd` gerekir.
 - Orijinal Tidbyt firmware'i varsayılır (Tronbyt/Niblet değil).
+
+## Markalar
+
+Bu proje Tidbyt, Anthropic (Claude), OpenAI (Codex) veya DeepSeek ile bağlantılı
+değildir; adlar yalnızca uyumluluğu anlatmak için kullanılmıştır. `src/logos.py`
+içindeki piksel logolar sahiplerinin mülkiyetindedir; yeniden dağıtırsanız ilgili
+marka kılavuzlarına uymak size aittir.

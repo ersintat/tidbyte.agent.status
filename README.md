@@ -62,8 +62,8 @@ Agent colours: Claude terracotta, Codex green, DSH violet.
 The daemon has a preview mode that renders WebP files instead of pushing:
 
 ```bash
-git clone https://github.com/ersintat/tidbyte.ai.status.screen.git
-cd tidbyte.ai.status.screen
+git clone https://github.com/ersintat/tidbyte.agent.status.git
+cd tidbyte.agent.status
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
@@ -223,6 +223,18 @@ rejected with `401` when the token is missing or wrong.
 - Codex support depends on Codex Desktop's rollout format and may break on updates.
 - Event data stays on your machines, but the rendered frame is sent to Tidbyt's
   cloud API to reach the device.
+
+## Trademarks and disclaimer
+
+Tidbyt is a trademark of Tidbyt, Inc.; Claude and Claude Code are trademarks of
+Anthropic, PBC; Codex and OpenAI are trademarks of OpenAI; DeepSeek is a trademark
+of DeepSeek. This project is independent and is **not affiliated with, endorsed by,
+or sponsored by** any of them. The names are used only to describe compatibility.
+
+The pixel marks in `src/logos.py` exist only to label which agent is running and
+remain the property of their owners. If you redistribute this project, you are
+responsible for following those owners' brand guidelines; replace `src/logos.py`
+with neutral icons if you prefer.
 
 ## License
 
