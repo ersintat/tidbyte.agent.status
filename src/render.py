@@ -271,7 +271,7 @@ def spinner(img, cx, cy, c, phase, r=4):
 
 
 def draw_logo(img, x, y, agent, color, size=16):
-    """Ajan logosunu bitmap olarak çizer (64x32'de okunacak boyutta)."""
+    """Draw the agent logo as a bitmap (sized to be readable on a 64x32 panel)."""
     rows = bits_for(agent, size)
     d = ImageDraw.Draw(img)
     for ry, row in enumerate(rows):
@@ -310,7 +310,7 @@ class State:
 
 
 def head(img, st, left, right, lc, rc=DIM, maxleft=6):
-    """Header: sol etiket + sag deger, çakışmadan."""
+    """Header: left label + right value, without collision."""
     left, right = str(left).upper(), str(right).upper()
     if tw(left) + tw(right) + 6 > W:
         left = left[:max(1, (W - tw(right) - 6) // (GW + GAP))]
@@ -324,7 +324,7 @@ def scr_idle(s, f, n):
     img, d = blank()
     c = accent(s)
     head(img, s, s.host or s.agent, "IDLE", c)
-    # logo nefes alıyor: 16x16, ortada
+    # the logo is breathing: 16x16, centred
     pulse = 0.55 + 0.45 * abs(math.sin(f / n * 2 * math.pi))
     draw_logo(img, (W - 16) // 2, 6, s.agent, lerp(BG, c, pulse))
     text(img, W // 2, 24, "WAITING", MID, anchor="c")
@@ -425,7 +425,7 @@ def scr_quota(s, f, n):
     for i, (lab, pct) in enumerate(rows):
         y = 10 + i * 11
         text(img, 0, y, lab, MID)
-        # bar ajanın renginde; %85'i geçince kırmızı (tehlike)
+        # bar in the agent's colour; red past 85% (danger)
         col = c if pct < 0.85 else RED
         bar(img, (13, y, 43, y + 4), pct, col)
         text(img, W, y, f"{int(pct*100)}%", WHITE, anchor="r")
@@ -443,13 +443,13 @@ def scr_error(s, f, n):
 
 
 def scr_logo(s, f, n):
-    """Boşta: logo dalgalanıyor (sütun bazlı su dalgası) + salınım."""
+    """Idle: the logo ripples (column-based water wave) and bobs."""
     img, d = blank()
     c = accent(s)
     rows = bits_for(s.agent, 32)
     t = f / n
 
-    # 32x32 maske (logonun kendi çözünürlüğü)
+    # 32x32 mask (the logo's native resolution)
     base = Image.new("L", (32, 32), 0)
     bd = ImageDraw.Draw(base)
     for ry, row in enumerate(rows):
@@ -457,7 +457,7 @@ def scr_logo(s, f, n):
             if ch == "#":
                 bd.rectangle((rx, ry, rx, ry), fill=255)
 
-    # sütunları sinüsle kaydır: yüzen/nefes alan görüntü
+    # shift columns with a sine: a floating, breathing image
     wave = Image.new("L", (32, 32), 0)
     for x in range(32):
         dy = int(round(1.3 * math.sin((x / 32.0) * math.pi * 2 * 1.5 + t * 2 * math.pi * 2)))
@@ -468,7 +468,7 @@ def scr_logo(s, f, n):
     col = lerp(BG, c, glow)
     img.paste(Image.new("RGB", (32, 32), col), (16, bob), wave)
 
-    # balina için yükselen baloncuklar
+    # rising bubbles for the whale
     if s.agent in ("dsh", "deepseek"):
         for i, (bx, phase, speed) in enumerate(((11, 0.0, 8), (52, 0.5, 11))):
             y = int((H + 4 - ((t + phase) * speed * 3)) % (H + 6)) - 3
@@ -478,7 +478,7 @@ def scr_logo(s, f, n):
 
 
 def scr_limits(s, f, n):
-    """5 saatlik / haftalık limitler."""
+    """5-hour / weekly limits."""
     img, d = blank()
     c = accent(s)
     head(img, s, "LIMITS", short_agent(s.agent), DIM)
@@ -502,7 +502,7 @@ def scr_limits(s, f, n):
     for i, (lab, pct) in enumerate(rows):
         y = 11 + i * 11
         text(img, 0, y, lab, MID)
-        # bar ajanın renginde; %85'i geçince kırmızı (tehlike)
+        # bar in the agent's colour; red past 85% (danger)
         col = c if pct < 0.85 else RED
         bar(img, (13, y, 43, y + 4), pct, col)
         text(img, W, y, f"{int(pct*100)}%", WHITE, anchor="r")
@@ -511,12 +511,12 @@ def scr_limits(s, f, n):
 
 
 def scr_clock(s, f, n):
-    """Saat: kalın dijital saat + altında dans eden üç logo."""
+    """Clock: bold digital time with three logos dancing below."""
     img, d = blank()
     now = _time.localtime()
     tstr = f"{now.tm_hour}:{now.tm_min:02d}"
 
-    # kalın saat: aynı metni 1 px sağa kaydırarak iki kez çiz
+    # bold clock: draw the same text twice, the second shifted 1 px right
     text(img, W // 2, 0, tstr, WHITE, scale=2, anchor="c", maxw=62)
     text(img, W // 2 + 1, 0, tstr, WHITE, scale=2, anchor="c", maxw=62)
 

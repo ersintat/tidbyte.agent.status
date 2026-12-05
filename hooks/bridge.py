@@ -6,10 +6,10 @@ Used three ways:
   bridge.py hook            Claude Code hook (JSON on stdin)
   bridge.py codex '<json>'  Codex notify (JSON as argv[1])
 
-Hub kurulumunda bu dosya HER makinede durur; olayları merkezdeki
-daemon'a yollar. Ayar sırası:
+In a hub setup this file lives on EVERY machine and forwards events to the
+central daemon. Resolution order:
   1. ~/.tidbyt-agents/client.json  {"url": "...", "token": "...", "label": "MBA"}
-  2. TIDBYT_AGENT_URL / TIDBYT_TOKEN ortam değişkenleri
+  2. TIDBYT_AGENT_URL / TIDBYT_TOKEN environment variables
   3. http://127.0.0.1:7777
 
 It must never block the agent: 1s timeout, all errors swallowed.

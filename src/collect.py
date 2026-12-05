@@ -206,11 +206,11 @@ def _codex_thread_source(path: str) -> str:
 
 
 def codex_latest_rollout(prefer_user: bool = True) -> Optional[str]:
-    """En yeni rollout; tercihen kullanıcının kendi oturumu.
+    """Newest rollout, preferring the user's own session.
 
-    Codex Desktop her turda guardian/alt-ajan dosyalarını da günceller. Onlar
-    "codex-auto-review" gibi sentetik oturumlardır; ekranda kullanıcının
-    oturumu görünmeli.
+    Codex Desktop also updates guardian/sub-agent files on every turn. Those are
+    synthetic sessions such as "codex-auto-review"; the user's session should be
+    the one on the display.
     """
     root = os.path.join(CODEX_DIR, "sessions")
     if not os.path.isdir(root):
@@ -329,10 +329,10 @@ _MODEL_CACHE: Dict[str, str] = {}
 
 
 def _codex_model(path: str, max_bytes: int = 4_000_000) -> str:
-    """Son turn_context'teki model adı. Kuyrukta yoksa geriye doğru taranır.
+    """Model name from the last turn_context. Scans backwards if it is not in the tail.
 
-    Uzun oturumlarda tur başındaki turn_context 512 KB'lık kuyruğun dışında
-    kalır; bu yüzden sonuç oturum başına bir kez önbelleğe alınır.
+    In long sessions the turn_context at the start of a turn falls outside the
+    512 KB tail, so the result is cached once per session.
     """
     if path in _MODEL_CACHE:
         return _MODEL_CACHE[path]
@@ -368,11 +368,11 @@ def _codex_model(path: str, max_bytes: int = 4_000_000) -> str:
 
 
 def codex_activity(path: Optional[str] = None) -> Dict[str, Any]:
-    """Rollout tail'inden canlı faz.
+    """Live phase from the rollout tail.
 
-    task_started → THINK · araç çağrısı → TOOL · task_complete → DONE.
-    Codex'in `notify` komutu başka bir uygulamaya (ör. Computer Use) ait olsa da
-    ekran çalışır; config.toml'a dokunmak gerekmez.
+    task_started → THINK · tool call → TOOL · task_complete → DONE.
+    Even when Codex's `notify` command belongs to another app (e.g. Computer Use)
+    the display keeps working; config.toml is left untouched.
     """
     path = path or codex_latest_rollout()
     if not path:

@@ -1,6 +1,6 @@
-"""Ajan logoları — 32/16/12/8 px bitmap.
+"""Agent logos — 32/16/12/8 px bitmaps.
 
-Kaynak: assets/*.svg (QuickLook ile rasterize edilip küçültüldü, eşik uygulandı).
+Source: assets/*.svg (rasterized with QuickLook, downscaled, thresholded).
 """
 
 LOGOS_16 = {
@@ -213,7 +213,7 @@ LOGOS_32 = {
 
 
 def _average(big, factor: int) -> list:
-    """32px bitmap'i factor×factor blok ortalamasıyla küçültür."""
+    """Downscale a 32px bitmap with a factor×factor block average."""
     pix = [[1 if c == "#" else 0 for c in row] for row in big]
     out = []
     n = len(big) // factor
@@ -227,8 +227,8 @@ def _average(big, factor: int) -> list:
     return out
 
 
-# 16px sürümler, 32px logoların blok ortalamasıyla üretilir: küçük boyutta
-# yuvalar/ayaklar gibi detaylar böylece korunur.
+# 16px versions are produced by block-averaging the 32px logos, which keeps
+# details such as slots and feet at the small size.
 LOGOS_16 = {k: _average(v, 2) for k, v in LOGOS_32.items()}
 
 

@@ -1,7 +1,0 @@
-{
-  "meta": {
-    "title": "Tidbyt ajan ekranı",
-    "description": "DeepSeek Harness araç çağrılarını, düşünme anlarını, tur sonunu, onay isteklerini ve token sayılarını Tidbyt ajan ekranına gönderir.",
-    "detail": "docs/DETAIL.md"
-  }
-}

@@ -1,14 +1,14 @@
 #!/bin/bash
-# Hub daemon'ını launchd servisi olarak kurar (Mac açılınca kendiliğinden başlar).
-#   ./service/install-service.sh            kur
-#   ./service/install-service.sh --remove   kaldır
-#   ./service/install-service.sh --status   durum
+# Installs the hub daemon as a launchd service (starts automatically at login).
+#   ./service/install-service.sh            install
+#   ./service/install-service.sh --remove   remove
+#   ./service/install-service.sh --status   status
 set -euo pipefail
 
 LABEL="com.tidbyt.agents"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 PROJECT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-# Proje venv'i varsa onu kullan: sistem python3'ünde Pillow olmayabilir.
+# Prefer the project venv: the system python3 may not have Pillow.
 if [ -n "${PYTHON:-}" ]; then
   PY="$PYTHON"
 elif [ -x "$PROJECT/.venv/bin/python" ]; then
@@ -21,10 +21,10 @@ case "${1:-install}" in
   --remove)
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
     rm -f "$PLIST"
-    echo "kaldırıldı"
+    echo "removed"
     ;;
   --status)
-    launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | head -20 || echo "kurulu değil"
+    launchctl print "gui/$(id -u)/$LABEL" 2>/dev/null | head -20 || echo "not installed"
     ;;
   *)
     mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
@@ -34,9 +34,9 @@ case "${1:-install}" in
         "$PROJECT/service/$LABEL.plist" > "$PLIST"
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
     launchctl bootstrap "gui/$(id -u)" "$PLIST"
-    echo "kuruldu: $PLIST"
+    echo "installed: $PLIST"
     echo "python: $PY"
     echo "log:    $HOME/Library/Logs/tidbyt-agents.log"
-    echo "durum:  ./service/install-service.sh --status"
+    echo "status: ./service/install-service.sh --status"
     ;;
 esac

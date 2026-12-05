@@ -240,4 +240,3 @@ with neutral icons if you prefer.
 
 MIT — see [LICENSE](LICENSE).
 
-Türkçe dokümantasyon: [docs/README.tr.md](docs/README.tr.md).

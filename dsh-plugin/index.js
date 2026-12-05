@@ -1,15 +1,16 @@
 /**
- * Tidbyt agent display — DeepSeek Harness köprüsü.
+ * Tidbyt agent display — DeepSeek Harness bridge.
  *
- * DSH olaylarını (araç çağrısı, düşünme, tur sonu, onay isteği, token) yerel
- * veya uzaktaki tidbyt-agents daemon'ına `/agent/hook` uç noktasından yollar.
- * Ajanı asla bekletmez: istek arka planda, 900 ms timeout'lu, hatalar yutulur.
+ * Forwards DSH events (tool calls, thinking, turn end, approval requests,
+ * tokens) to the local or remote tidbyt-agents daemon via `/agent/hook`.
+ * It never blocks the agent: the request runs in the background with a 900 ms
+ * timeout and every error is swallowed.
  *
- * Hedef sırası:
- *   1. plugin satırındaki config (url/token/label/model)
- *   2. TIDBYT_AGENT_URL / TIDBYT_TOKEN / TIDBYT_LABEL ortam değişkenleri
- *   3. ~/.tidbyt-agents/client.json  (client kurulumunda install.py yazar)
- *   4. http://127.0.0.1:7777        (hub'ın kendisi)
+ * Resolution order:
+ *   1. config on the plugin row (url/token/label/model)
+ *   2. TIDBYT_AGENT_URL / TIDBYT_TOKEN / TIDBYT_LABEL environment variables
+ *   3. ~/.tidbyt-agents/client.json  (written by install.py on a client)
+ *   4. http://127.0.0.1:7777        (the hub itself)
  */
 import { readFileSync } from 'node:fs'
 import { homedir, hostname } from 'node:os'
@@ -52,7 +53,7 @@ function send(t, body) {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }).catch(() => {})
   } catch {
-    /* ajanı asla engelleme */
+    /* never block the agent */
   }
 }
 
@@ -110,7 +111,7 @@ export function apply(ctx, config = {}) {
   }
 
 
-  // Araç başlıyor → TOOL ekranı
+  // Tool starts → TOOL screen
   ctx.on('tools/pre-execute', (exec, next) => {
     try {
       emit({
@@ -125,7 +126,7 @@ export function apply(ctx, config = {}) {
     return next()
   })
 
-  // Araç bitti → model yeniden düşünüyor
+  // Tool finished → the model thinks again
   ctx.on('tools/post-execute', (exec, result, next) => {
     try {
       emit({ phase: 'thinking', tool: shortTool(exec.name), detail: '', subdetail: '' })
@@ -135,7 +136,7 @@ export function apply(ctx, config = {}) {
     return next()
   })
 
-  // Oturum çalışıyor / boşta
+  // Session running / idle
   ctx.on('agent/status', (payload) => {
     try {
       const running = payload && payload.status === 'running'
@@ -149,7 +150,7 @@ export function apply(ctx, config = {}) {
     }
   })
 
-  // Tur kapanıyor → DONE
+  // The turn is closing → DONE
   ctx.on('agent/turn-stopping', () => {
     try {
       doneAt = Date.now()
@@ -159,7 +160,7 @@ export function apply(ctx, config = {}) {
     }
   })
 
-  // İzin isteği (araç onayı) → NEEDS OK
+  // Approval request (tool permission) → NEEDS OK
   ctx.on('approval/request', (req, next) => {
     try {
       emit({ phase: 'approval', detail: str(req && (req.reason || req.title)).slice(0, 20), subdetail: '' })
@@ -173,7 +174,7 @@ export function apply(ctx, config = {}) {
     return pending
   })
 
-  // Kullanıcıya soru → NEEDS OK
+  // Question to the user → NEEDS OK
   ctx.on('user-questions/request', (req, next) => {
     try {
       const q = req && Array.isArray(req.questions) && req.questions[0]
@@ -188,7 +189,7 @@ export function apply(ctx, config = {}) {
     return pending
   })
 
-  // Token sayacı: anlık bağlam girdisi + tur içinde birikimli çıktı
+  // Token counter: current context input + cumulative output within the turn
   ctx.on('session/event', (session, event) => {
     try {
       if (!event || event.type !== 'assistant/message') return
@@ -200,7 +201,7 @@ export function apply(ctx, config = {}) {
       }
       const u = data.usage
       if (!u) return
-      // cacheRead her istekte yeniden okunan bağlamdır; toplamak sayacı şişirir.
+      // cacheRead is context re-read on every request; summing it inflates the counter.
       tin = Number(u.inputTokens || 0) + Number(u.cacheReadTokens || 0)
       tout += Number(u.outputTokens || 0)
       if (tin || tout) emit({ tokens_in: tin, tokens_out: tout })

@@ -1,35 +1,36 @@
 # Tidbyt agent display
 
-DeepSeek Harness oturumlarını 64×32 LED ekranda gösteren köprü.
+A bridge that shows DeepSeek Harness sessions on a 64×32 LED display.
 
-## Ne yapar
+## What it does
 
-| DSH olayı | Ekranda |
+| DSH event | On the display |
 |---|---|
-| `tools/pre-execute` | **TOOL** — araç adı + kısa komut/dosya adı |
-| `tools/post-execute`, `agent/status: running` | **THINK** — nabız + model adı |
-| `agent/turn-stopping` | **DONE** — 8 sn tik, sonra IDLE |
-| `approval/request`, `user-questions/request` | **NEEDS OK** — amber çerçeve |
-| `session/event: assistant/message` | **TOKENS / SPLIT** — tur içi girdi/çıktı |
+| `tools/pre-execute` | **TOOL** — tool name + short command/file name |
+| `tools/post-execute`, `agent/status: running` | **THINK** — pulse + model name |
+| `agent/turn-stopping` | **DONE** — 8 s check mark, then IDLE |
+| `approval/request`, `user-questions/request` | **NEEDS OK** — amber frame |
+| `session/event: assistant/message` | **TOKENS / SPLIT** — per-turn input/output |
 
-Her olay `POST /agent/hook` ile daemon'a gider (900 ms timeout, hata yutulur;
-ajan asla beklemez). Ekran görüntüsünü daemon üretir; bu eklenti cihaza
-doğrudan bağlanmaz.
+Every event is sent to the daemon with `POST /agent/hook` (900 ms timeout, errors
+swallowed; the agent never waits). The daemon renders the screen; this plugin does
+not talk to the device directly.
 
-## Hedef adres
+## Target address
 
-1. bu satırın `config` değerleri (`url`, `token`, `label`, `model`)
-2. `TIDBYT_AGENT_URL` / `TIDBYT_TOKEN` / `TIDBYT_LABEL` ortam değişkenleri
-3. `~/.tidbyt-agents/client.json` — client kurulumunda `install.py` yazar
-4. `http://127.0.0.1:7777` — hub'ın kendisi
+1. the `config` values of this row (`url`, `token`, `label`, `model`)
+2. `TIDBYT_AGENT_URL` / `TIDBYT_TOKEN` / `TIDBYT_LABEL` environment variables
+3. `~/.tidbyt-agents/client.json` — written by `install.py` during a client install
+4. `http://127.0.0.1:7777` — the hub itself
 
-Hub'da ayrıca ayar gerekmez. İkinci makinede `install.py --role client ...`
-çalıştırıldıysa `client.json` oradaki hub adresini ve token'ı taşır.
+No extra setup is needed on the hub. On a second machine, after running
+`install.py --role client ...`, `client.json` carries the hub address and token.
 
-## Sınırlar
+## Limitations
 
-- Token sayısı **tur içi birikimli** girdi/çıktıdır; faturalanmış maliyet değil.
-  Context yüzdesi DSH'den gelmediği için bar boş kalır.
-- Onay ekranı `approval/request` ve `user-questions/request` ile tetiklenir;
-  bunların dışındaki engellemeler DONE/IDLE olarak görünür.
-- Alt ajanların araç çağrıları da aynı ekrana düşer (ekran tek ajana aittir).
+- Token counts are **per-turn cumulative** input/output, not billed cost. The context
+  percentage is not provided by DSH, so the bar stays empty.
+- The approval screen is triggered by `approval/request` and `user-questions/request`;
+  other blockers appear as DONE/IDLE.
+- Tool calls from sub-agents land on the same screen (the display belongs to one
+  agent).

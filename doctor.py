@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Kurulum öncesi/sonrası sağlık kontrolü.
+"""Pre/post-install health check.
 
-    python3 doctor.py            # bu makine hub mı, client mı?
+    python3 doctor.py            # is this machine a hub or a client?
     python3 doctor.py --role client
 
-Zorunlu bir kontrol kırmızıysa ekran çalışmaz; sarılar uyarıdır.
+If a required check fails the display will not work; warnings are yellow.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ CLIENT = os.path.expanduser("~/.tidbyt-agents/client.json")
 SETTINGS = os.path.expanduser("~/.claude/settings.json")
 BRIDGE = os.path.join(ROOT, "hooks", "bridge.py")
 
-OK, WARN, BAD = "OK ", "UYARI", "HATA"
+OK, WARN, BAD = "OK  ", "WARN", "FAIL"
 results = []
 
 
@@ -36,7 +36,7 @@ def check_python():
     if v >= (3, 9):
         add(OK, "python", f"{v.major}.{v.minor}.{v.micro} ({sys.executable})")
     else:
-        add(BAD, "python", f"{v.major}.{v.minor} çok eski; 3.9+ gerekli")
+        add(BAD, "python", f"{v.major}.{v.minor} too old; 3.9+ required")
 
 
 def check_pillow():
@@ -53,65 +53,65 @@ def check_zstd(role):
     if p:
         add(OK, "zstd", p)
     elif role == "hub":
-        add(WARN, "zstd", "Codex token'ları okunamaz → brew install zstd")
+        add(WARN, "zstd", "Codex tokens cannot be read → brew install zstd")
 
 
 def check_files():
     missing = [f for f in ("src/render.py", "src/collect.py", "src/daemon.py",
                            "hooks/bridge.py") if not os.path.exists(os.path.join(ROOT, f))]
     if missing:
-        add(BAD, "proje dosyaları", "eksik: " + ", ".join(missing))
+        add(BAD, "project files", "missing: " + ", ".join(missing))
     else:
-        add(OK, "proje dosyaları", ROOT)
+        add(OK, "project files", ROOT)
 
 
 def check_claude(role):
     if not os.path.exists(SETTINGS):
-        add(BAD, "Claude settings", f"{SETTINGS} yok — claude en az bir kez açılmalı")
+        add(BAD, "Claude settings", f"{SETTINGS} missing — open claude at least once")
         return
     try:
         d = json.load(open(SETTINGS))
     except Exception as exc:
-        add(BAD, "Claude settings", f"okunamadı: {exc}")
+        add(BAD, "Claude settings", f"could not read: {exc}")
         return
     hooks = json.dumps(d.get("hooks", {}))
-    # "/hooks/bridge.py" — başka bir aracın beyin_v3_bridge.py'siyle karışmasın
+    # "/hooks/bridge.py" — do not confuse it with another tool's bridge file
     has_hooks = "/hooks/bridge.py" in hooks
     has_status = "/hooks/bridge.py" in json.dumps(d.get("statusLine", {}))
     if has_hooks and has_status:
-        add(OK, "Claude hook + statusLine", "kurulu (oturumu yeniden başlatın)")
+        add(OK, "Claude hook + statusLine", "installed (restart the session)")
     elif has_hooks or has_status:
-        add(WARN, "Claude hook + statusLine", "sadece biri kurulu → install.py tekrar")
+        add(WARN, "Claude hook + statusLine", "only one of them is installed → run install.py again")
     else:
-        add(BAD, "Claude hook + statusLine", "yok → python3 install.py --role ... --apply")
+        add(BAD, "Claude hook + statusLine", "missing → python3 install.py --role ... --apply")
 
 
 def check_hub_cfg():
     if not os.path.exists(CFG):
-        add(BAD, "hub config", f"{CFG} yok → install.py --role hub --apply")
+        add(BAD, "hub config", f"{CFG} missing → install.py --role hub --apply")
         return
     c = json.load(open(CFG))
     token = (c.get("daemon") or {}).get("token") or ""
     key = (c.get("device") or {}).get("api_token") or ""
     dev = (c.get("device") or {}).get("device_id") or ""
-    add(OK if token else BAD, "daemon token", "üretilmiş" if token else "yok")
+    add(OK if token else BAD, "daemon token", "generated" if token else "missing")
     if key and dev:
-        add(OK, "Tidbyt kimliği", f"device_id {dev[:8]}…")
+        add(OK, "Tidbyt credentials", f"device_id {dev[:8]}…")
     else:
-        add(BAD, "Tidbyt kimliği", "api_token/device_id boş → Tidbyt uygulaması › Settings › API")
+        add(BAD, "Tidbyt credentials", "api_token/device_id empty → Tidbyt app › Settings › API")
 
-    # internet + API erişimi
+    # internet + API access
     try:
         import urllib.request
         req = urllib.request.Request("https://api.tidbyt.com/v0/devices",
                                      headers={"Authorization": f"Bearer {key or 'x'}"})
         try:
             urllib.request.urlopen(req, timeout=6)
-            add(OK, "api.tidbyt.com", "erişilebilir")
+            add(OK, "api.tidbyt.com", "reachable")
         except urllib.error.HTTPError as e:
-            add(OK if e.code in (401, 403) else WARN, "api.tidbyt.com", f"HTTP {e.code} (ulaşıldı)")
+            add(OK if e.code in (401, 403) else WARN, "api.tidbyt.com", f"HTTP {e.code} (reached)")
     except Exception as exc:
-        add(BAD, "api.tidbyt.com", f"erişilemiyor: {exc}")
+        add(BAD, "api.tidbyt.com", f"unreachable: {exc}")
 
     ip = (c.get("device") or {}).get("ip") or ""
     if ip:
@@ -119,9 +119,9 @@ def check_hub_cfg():
         s.settimeout(2)
         try:
             s.connect((ip, int((c.get("device") or {}).get("port") or 31337)))
-            add(OK, "cihaz LAN API", f"{ip}:31337 açık")
+            add(OK, "device LAN API", f"{ip}:31337 open")
         except Exception:
-            add(WARN, "cihaz LAN API", f"{ip}:31337 kapalı (bulut modu kullanılacak)")
+            add(WARN, "device LAN API", f"{ip}:31337 closed (cloud mode will be used)")
         finally:
             s.close()
 
@@ -134,15 +134,15 @@ def check_port(cfg=None):
     s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         s.bind(("0.0.0.0", port))
-        add(OK, f"port {port}", "boş (daemon başlatılabilir)")
+        add(OK, f"port {port}", "free (the daemon can start)")
     except OSError:
-        # zaten çalışıyor olabilir
+        # it may already be running
         try:
             import urllib.request
             urllib.request.urlopen(f"http://127.0.0.1:{port}/ping", timeout=2)
-            add(OK, f"port {port}", "daemon çalışıyor")
+            add(OK, f"port {port}", "daemon running")
         except Exception:
-            add(WARN, f"port {port}", "başka bir süreç kullanıyor")
+            add(WARN, f"port {port}", "used by another process")
     finally:
         s.close()
 
@@ -159,27 +159,27 @@ def check_dsh_plugin():
             if "@ersintat/dsh-tidbyt-agents" in (d.get("dependencies") or {}):
                 found.append(prof)
     if found:
-        add(OK, "DSH eklentisi", "profil: " + ", ".join(found))
+        add(OK, "DSH plugin", "profile: " + ", ".join(found))
     else:
-        add(WARN, "DSH eklentisi", "kurulu değil → dsh-plugin/ klasörünü Plugins › Add plugin ile ekleyin")
+        add(WARN, "DSH plugin", "not installed → add dsh-plugin/ via Plugins › Add plugin")
 
 
 def check_client():
     if not os.path.exists(CLIENT):
-        add(BAD, "client config", "yok → install.py --role client --hub ... --token ...")
+        add(BAD, "client config", "missing → install.py --role client --hub ... --token ...")
         return
     c = json.load(open(CLIENT))
     url = c.get("url") or ""
-    add(OK if url else BAD, "hub adresi", url)
-    add(OK if c.get("token") else BAD, "hub token", "var" if c.get("token") else "yok")
+    add(OK if url else BAD, "hub address", url)
+    add(OK if c.get("token") else BAD, "hub token", "set" if c.get("token") else "missing")
     try:
         host, _, port = url.split("//")[-1].partition(":")
         port = int(port.split("/")[0] or 80)
         s = socket.socket(); s.settimeout(3)
         s.connect((host, port)); s.close()
-        add(OK, "hub erişimi", f"{host}:{port} açık")
+        add(OK, "hub reachability", f"{host}:{port} open")
     except Exception as exc:
-        add(BAD, "hub erişimi", f"{url} → {exc}")
+        add(BAD, "hub reachability", f"{url} → {exc}")
 
 
 def main():
@@ -189,7 +189,7 @@ def main():
     role = a.role
     if role == "auto":
         role = "client" if os.path.exists(CLIENT) and not os.path.exists(CFG) else "hub"
-    print(f"Rol: {role}   Proje: {ROOT}\n")
+    print(f"Role: {role}   Project: {ROOT}\n")
     check_python()
     check_pillow()
     check_files()
@@ -203,7 +203,7 @@ def main():
         check_client()
     bad = sum(1 for l, _, _ in results if l == BAD)
     warn = sum(1 for l, _, _ in results if l == WARN)
-    print(f"\n{bad} hata, {warn} uyarı")
+    print(f"\n{bad} error(s), {warn} warning(s)")
     return 1 if bad else 0
 
 

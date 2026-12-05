@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
 """Wire the hooks into Claude Code and Codex.
 
-İki rol var:
+There are two roles:
 
-  hub     — ekranı süren makine. Daemon burada çalışır, cihaza push eder.
+  hub     — the machine that drives the display. The daemon runs here and
+            pushes to the device.
             python3 install.py --role hub --apply
 
-  client  — sadece olay gönderen makine (daemon yok).
+  client  — a machine that only sends events (no daemon).
             python3 install.py --role client --hub http://192.168.1.50:7777 \
                 --token <HUB_TOKEN> --label MBA --apply
 
-Her iki rol de ~/.claude/settings.json'a hook + statusLine yazar (yedekli).
-Codex notify satırı yazılmaz, ekrana basılır (mevcut notify'ı ezmemek için).
+Both roles write hooks + statusLine into ~/.claude/settings.json (with a backup).
+The Codex notify line is not written but printed, so an existing notify command
+is never overwritten.
 """
 from __future__ import annotations
 
@@ -54,12 +56,12 @@ def merged_settings(cur: dict, extra_env: dict[str, str] | None = None) -> dict:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--role", choices=["hub", "client"], default="hub")
-    ap.add_argument("--hub", default="", help="client: hub adresi, ör. http://192.168.1.50:7777")
-    ap.add_argument("--token", default="", help="client: hub token'ı")
-    ap.add_argument("--label", default="", help="client: ekranda görünecek kısa makine adı (ör. MBA)")
+    ap.add_argument("--hub", default="", help="client: hub address, e.g. http://192.168.1.50:7777")
+    ap.add_argument("--token", default="", help="client: hub token")
+    ap.add_argument("--label", default="", help="client: short machine label shown on the display (e.g. MBA)")
     ap.add_argument("--apply", action="store_true")
-    ap.add_argument("--dry-run", action="store_true", help="varsayılan; hiçbir şey yazmaz")
-    ap.add_argument("--quiet", action="store_true", help="ayar dökümünü basma")
+    ap.add_argument("--dry-run", action="store_true", help="default; writes nothing")
+    ap.add_argument("--quiet", action="store_true", help="do not print the settings dump")
     a = ap.parse_args()
     dry = not a.apply
 
@@ -68,7 +70,7 @@ def main() -> int:
         try:
             cur = json.load(open(CLAUDE_SETTINGS))
         except Exception as exc:
-            print(f"! {CLAUDE_SETTINGS} okunamadı: {exc}")
+            print(f"! could not read {CLAUDE_SETTINGS}: {exc}")
             return 1
 
     if a.role == "hub":
@@ -90,13 +92,16 @@ def main() -> int:
         new = merged_settings(cur)
         print("—— HUB ——————————————————————————————")
         print(f"config: {CFG}")
-        print(json.dumps(cfg, indent=2))
-        print("\nDiğer makinelerde çalıştırılacak komut:")
-        print(f"  python3 install.py --role client --hub http://<BU_MAKINE_IP>:7777 "
+        shown = json.loads(json.dumps(cfg))
+        if (shown.get("device") or {}).get("api_token"):
+            shown["device"]["api_token"] = "*** (hidden)"
+        print(json.dumps(shown, indent=2))
+        print("\nCommand to run on other machines:")
+        print(f"  python3 install.py --role client --hub http://<HUB_IP>:7777 "
               f"--token {cfg['daemon']['token']} --label MBA --apply")
     else:
         if not a.hub or not a.token:
-            print("client için --hub ve --token zorunlu")
+            print("--hub and --token are required for the client role")
             return 2
         label = a.label or os.uname().nodename.split(".")[0][:8]
         client = {"url": a.hub.rstrip("/"), "token": a.token, "label": label}
@@ -104,7 +109,7 @@ def main() -> int:
         print("—— CLIENT ————————————————————————————")
         print(f"client config: {CLIENT_CFG}")
         print(json.dumps(client, indent=2))
-        print("\nNot: hook komutuna env değişkenleri de gömüldü, client.json opsiyonel.")
+        print("\nNote: env vars are embedded in the hook command; client.json is optional.")
 
     if not a.quiet:
         print("\n—— Claude Code ────────────────────────")
@@ -115,10 +120,10 @@ def main() -> int:
         print('~/.codex/config.toml:')
         print(f'  notify = ["{PY}", "{BRIDGE}", "codex"]')
     else:
-        print(f"hook'lar yazıldı: {CLAUDE_SETTINGS}")
+        print(f"hooks written: {CLAUDE_SETTINGS}")
 
     if dry:
-        print("\n(dry-run — yazmak için --apply)")
+        print("\n(dry-run — pass --apply to write)")
         return 0
 
     os.makedirs(HOME_CFG, exist_ok=True)
@@ -130,11 +135,11 @@ def main() -> int:
     json.dump(new, open(CLAUDE_SETTINGS, "w"), indent=2)
     if a.role == "hub":
         json.dump(cfg, open(CFG, "w"), indent=2)
-        print(f"yazıldı. Başlat: python3 {os.path.join(ROOT, 'src', 'daemon.py')}")
+        print(f"written. Start: python3 {os.path.join(ROOT, 'src', 'daemon.py')}")
     else:
         json.dump(client, open(CLIENT_CFG, "w"), indent=2)
-        print("yazıldı. Daemon çalıştırma — olaylar hub'a gidecek.")
-    print("Claude Code'u yeniden açın (hook'lar oturum başında okunur).")
+        print("written. Do not run the daemon — events go to the hub.")
+    print("Restart Claude Code (hooks are read at session start).")
     return 0
 
 

@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  launchd şablonu. install-service.sh bunu doldurup kurar:
+  launchd template. install-service.sh fills it in and installs it:
       ./service/install-service.sh
-  Kaldırmak için:
+  To remove:
       launchctl bootout gui/$(id -u)/com.tidbyt.agents
 -->
 <plist version="1.0">

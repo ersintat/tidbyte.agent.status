@@ -180,7 +180,7 @@ def _save_quota():
         data = {k: v.state.quota for k, v in SLOTS.items() if v.state.quota}
         json.dump(data, open(QUOTA_FILE, "w"))
     except Exception as exc:
-        print(f"[quota] yazılamadı: {exc}", file=sys.stderr)
+        print(f"[quota] write failed: {exc}", file=sys.stderr)
 
 
 def _load_quota():
@@ -191,7 +191,7 @@ def _load_quota():
 
 
 def refresh_balance(cfg):
-    """DeepSeek bakiyesi: elle girilen değer ya da API anahtarıyla sorgu."""
+    """DeepSeek balance: a manually entered value or an API key lookup."""
     d = cfg.get("dsh") or {}
     manual = str(d.get("balance") or "").strip()
     if manual:
@@ -215,14 +215,14 @@ def refresh_balance(cfg):
 
 
 def slot_for(host: str, agent: str) -> Slot:
-    """Her (makine, ajan) çifti kendi durumunu tutar; hub ikisini de izler."""
+    """Each (machine, agent) pair keeps its own state; the hub watches both."""
     key = f"{host}|{agent}"
     slot = SLOTS.get(key)
     if slot is None:
         slot = Slot(agent)
         slot.state.host = host
         SLOTS[key] = slot
-        if len(SLOTS) > 16:                      # uzun ömürlü daemon'da sızıntı olmasın
+        if len(SLOTS) > 16:                      # do not leak memory in a long-lived daemon
             oldest = min(SLOTS, key=lambda k: SLOTS[k].last_event)
             SLOTS.pop(oldest, None)
     return slot
@@ -250,7 +250,7 @@ LAST_QUOTA: dict = {}
 
 
 def _agents_in_play() -> list:
-    """Boşta döngüsü her zaman üç ajanı da gezer; fazlası varsa sona eklenir."""
+    """The idle loop always visits all three agents; extras are appended at the end."""
     out = list(IDLE_ORDER)
     for slot in SLOTS.values():
         if slot.agent not in out:
@@ -270,7 +270,7 @@ def _has_data(agent: str) -> bool:
 
 
 def _idle_plan(dt: float):
-    """Boşta: saat (logolar dans eder), ardından sırayla limit/bakiye."""
+    """Idle: clock (the logos dance), then limits/balance in turn."""
     steps = [("claude", "clock", CLOCK_SECS)]
     for agent in _agents_in_play():
         if _has_data(agent):
@@ -298,7 +298,7 @@ def _state_for(agent: str):
 
 
 def pick_screen(slot, cfg):
-    """(ekran, ajan) döndürür."""
+    """Returns (screen, agent)."""
     now = time.time()
     if slot is None:
         return _idle_plan(now - START_TIME)
@@ -351,7 +351,7 @@ class Display:
         minute = time.strftime("%H%M") if screen == "clock" else ""
         key = f"{agent}|{screen}|{minute}|{st.elapsed // 5}|" \
               f"{st.tokens_in}|{st.tokens_out}|{int(st.context_pct*100)}|{st.tool}|{st.detail}"
-        # boşta ekranları cihazda kalıcı kalsın: 10 sn'de bir tazele
+        # keep idle screens persistent on the device: refresh every 10 s
         keepalive = screen in ("clock", "limits") and (now - self.last_push) >= 10
         if key == self.last_key and not keepalive:
             return
@@ -430,7 +430,7 @@ class Handler(BaseHTTPRequestHandler):
         host = str(payload.get("host") or self.headers.get("X-Agent-Host") or "local")[:10]
         slot = slot_for(host, "claude")
         if p in ("/agent/hook",):
-            # DSH eklentisi / Codex izleyicisi: ajan adı payload'da gelir
+            # DSH plugin / Codex watcher: the agent name comes in the payload
             agent = str(payload.get("agent") or "dsh")[:8]
             slot_for(host, agent).apply(payload)
         elif p in ("/claude/hook", "/hook"):
@@ -471,10 +471,10 @@ def _hostname() -> str:
 def codex_watcher(cfg, stop):
     """Poll the newest Codex rollout for live phase, tokens and rate limits.
 
-    Yalnızca son 15 dakikada yazılmış bir oturum "canlı" sayılır; aksi halde
-    aylar önceki bir rollout ekranı ele geçirirdi. Faz bilgisi (THINK/TOOL/DONE)
-    doğrudan rollout'tan okunur: Codex `notify` komutu başka bir uygulamaya
-    aitse bile ekran çalışır.
+    Only a session written in the last 15 minutes counts as live; otherwise an
+    old rollout would take over the display. Phase information (THINK/TOOL/DONE)
+    is read directly from the rollout, so the display works even when Codex's
+    `notify` command belongs to another app.
     """
     host = _hostname()
     last_mtime = 0.0
@@ -483,8 +483,8 @@ def codex_watcher(cfg, stop):
             p = collect.codex_latest_rollout()
             if p:
                 mtime = os.path.getmtime(p)
-                # sadece yeni veri geldiğinde "canlı" say: boşta bekleyen Codex
-                # oturumu ekranı ele geçirmesin
+                # only count it live when new data arrives: an idle Codex
+                # session should not take over the display
                 if mtime > last_mtime and time.time() - mtime < 900:
                     last_mtime = mtime
                     slot = slot_for(host, "codex")

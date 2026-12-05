@@ -1,109 +1,114 @@
-# Tasarım — 64×32'de ajan durumu
+# Design — agent status on 64×32
 
-## Kısıtlar
+## Constraints
 
-- **64 × 32 piksel**, 2048 LED. Satır başına 10 karakter (5×7 font + 1 px aralık).
-- Metin anti-aliasing'siz olmalı: LED'ler arası boşlukta gri hale okunmuyor.
-  Bu yüzden TTF yerine elle çizilmiş 5×7 bitmap font kullanılıyor.
-- Cihaz WebP animasyonu döngüde oynatır → animasyon bizde, push sadece durum
-  değişiminde.
-- Üç bant: başlık `y=0..6`, gövde `y=7..23`, alt bilgi `y=24..31`.
+- **64 × 32 pixels**, 2048 LEDs. About 10 characters per line (5×7 font + 1 px gap).
+- Text must be drawn without anti-aliasing: grey edges between LEDs are unreadable.
+  That is why the project uses a hand-drawn 5×7 bitmap font instead of a TTF.
+- The device loops a WebP animation → animation lives on the device, pushes happen
+  only on state changes.
+- Three bands: header `y=0..6`, body `y=7..23`, footer `y=24..31`.
 
-## Görsel dil
+## Visual language
 
-| Öğe | Değer |
+| Element | Value |
 |---|---|
-| Zemin | `#06070A` (neredeyse siyah, LED'lerin sönük haline yakın) |
-| Birincil metin | `#ECF2FC` |
+| Background | `#06070A` (almost black, close to an unlit LED) |
+| Primary text | `#ECF2FC` |
 | Claude | `#D97757` (terracotta) |
-| Codex | `#24BE94` (yeşil) |
-| Uyarı / onay | `#FFB000` |
-| Başarı | `#4ADE80` |
-| Tehlike | `#F85149` |
-| İkincil | `#96A2BA` / `#4A5468` |
+| Codex | `#24BE94` (green) |
+| Warning / approval | `#FFB000` |
+| Success | `#4ADE80` |
+| Danger | `#F85149` |
+| Secondary | `#96A2BA` / `#4A5468` |
 
-Renk kodlaması ajanı anlatır: aynı ekran Claude'da terracotta, Codex'te yeşil.
+Colour identifies the agent: the same screen is terracotta for Claude and green for
+Codex.
 
-## Ekranlar
+## Screens
 
-### 1. IDLE — "bekliyorum"
-Başlıkta makine etiketi (`MBA`, `MINI`) — hub birden çok makineyi izlediğinde
-hangi bilgisayarın boşta olduğu görünsün diye.
-Gövdede iki göz (7–8 karede bir kırpar) ve gülümseme çizgisi; altta `WAITING`
-ve yanıp sönen imleç. Amaç: masaüstünde bakan kişi ekranın canlı olduğunu
-anlasın, ama dikkat çekmesin.
+### 1. IDLE — "waiting"
+The header shows the machine label (`MBA`, `MINI`) so it is clear which computer is
+idle when the hub watches several. The body has two eyes (blinking every 7–8 frames)
+and a smile; the footer shows `WAITING` and a blinking cursor. The goal: whoever
+glances at the desk sees the screen is alive without it demanding attention.
 
-### 2. THINK — "model düşünüyor"
-Başlık `THINK` + geçen süre. Ortada fazı kaydırılmış üç kare nabız, altında
-model adı (`SONNET-5.5`, `GPT-6.1`), en altta 16 çubuklu ekolayzer. Ekolayzer
-"beyin çalışıyor" hissi veren sürekli bir hareket; düşünme süresi uzadıkça
-izlemesi keyifli.
+### 2. THINK — "the model is thinking"
+`THINK` plus elapsed time in the header. In the middle, three phase-shifted pulsing
+squares; below, the model name (`SONNET-5.5`, `GPT-6.1`); at the bottom, a 16-bar
+equalizer. The equalizer gives a constant "brain working" motion, and watching it is
+pleasant as the thinking time grows.
 
-### 3. TOOL — "şu an ne yapıyor"
-En önemli ekran. Başlıkta araç adı (`BASH`, `EDIT`, `READ`, `GREP`, `WEB`),
-solda 16×16 ikon (terminal, kalem, belge, büyüteç, küre), sağda kayan komut
-(`npm run build`) ve ikinci satırda hedef (`app.tsx`, `+42 -7`). Altta spinner +
-`RUNNING`. İkon, araç tipine göre nabız atar.
+### 3. TOOL — "what it is doing right now"
+The most important screen. The header shows the tool name (`BASH`, `EDIT`, `READ`,
+`GREP`, `WEB`); on the left a 16×16 icon (terminal, pencil, document, magnifier,
+globe); on the right a scrolling command (`npm run build`) and, on the second line,
+the target (`app.tsx`, `+42 -7`). At the bottom a spinner + `RUNNING`. The icon
+pulses with the tool type.
 
-### 4. TOKENS — "ne kadar harcadım"
-2× ölçekte büyük sayı (128K), sağ üstte `$0.42`, altta `CTX 34%` ve context
-barı (60%'a kadar yeşil, 85%'e kadar amber, sonrası kırmızı). Uzaktan okunacak
-tek ekran; bu yüzden rakam büyük.
+### 4. TOKENS — "how much have I spent"
+A large 2× number (128K), `$0.42` at the top right, `CTX 34%` and a context bar at
+the bottom (green up to 60%, amber to 85%, red after that). It is the one screen
+meant to be read from a distance, hence the big digits.
 
-### 5. SPLIT — "girdi/çıktı dökümü"
-`IN 96.4K` / `OUT 31.2K` iki satır + context barı. TOKENS ile 7/4 saniyelik
-döngüde dönüşümlü gösterilir.
+### 5. SPLIT — "input/output breakdown"
+`IN 96.4K` / `OUT 31.2K` on two lines plus the context bar. Alternates with TOKENS
+in a 7/4 second cycle.
 
-### 6. DONE — "tur bitti"
-Yeşil tik 8 karede çizilir (kalem vuruşu gibi), sağda `+142 / -23` satır
-değişimi, altta süre ve maliyet. 8 saniye kalır, sonra IDLE.
+### 6. DONE — "turn finished"
+A green check is drawn over 8 frames (like a pen stroke), `+142 / -23` line changes
+on the right, duration and cost at the bottom. It stays for 8 seconds, then returns
+to IDLE.
 
-### 7. NEEDS OK — "seni bekliyor"
-Amber çerçeve nabız atar, ortada büyük `!`, altta `NEEDS OK`. Bu ekran
-rotasyonu keser: izin isteği kaçırılmamalı.
+### 7. NEEDS OK — "waiting for you"
+An amber frame pulses, a large `!` in the middle, `NEEDS OK` below. This screen
+interrupts the rotation: an approval request must not be missed.
 
-### 8. QUOTA — "kota"
-`5H` ve `7D` barları. Codex `rate_limits` alanından, Claude'da statusline
-rate-limit alanından gelir.
+### 8. QUOTA — "quota"
+`5H` and `7D` bars. On Codex they come from the `rate_limits` field; on Claude from
+the statusline rate-limit field.
 
 ### 9. ERROR
-Kırmızı çerçeve + çarpı. Hook zinciri koptuğunda değil, araç hatası bildirildiğinde.
+A red frame and a cross. Not for a broken hook chain, but when a tool reports an
+error.
 
-## Durum makinesi
+## State machine
 
 ```
 SessionStart ─► IDLE
 UserPromptSubmit ─► THINK
-PreToolUse ─► TOOL (araç, detay)
+PreToolUse ─► TOOL (tool, detail)
 PostToolUse ─► THINK
-Notification ─► APPROVAL  (rotasyonu keser)
-Stop ─► DONE ──8 sn──► IDLE
-90 sn olay yok ─► IDLE
+Notification ─► APPROVAL  (interrupts rotation)
+Stop ─► DONE ──8 s──► IDLE
+no event for 90 s ─► IDLE
 ```
 
-`statusLine` her ~300 ms'de token/maliyet/context günceller; fazı değiştirmez.
-Aktif ajan = son 90 saniyede olay üreten ajan (Claude veya Codex).
+`statusLine` refreshes tokens/cost/context every ~300 ms; it never changes the
+phase. The active agent is the one that produced an event in the last 90 seconds
+(Claude or Codex).
 
-## Rotasyon
+## Rotation
 
-Çalışırken ekran 7 sn birincil (THINK/TOOL), 4 sn istatistik (TOKENS/SPLIT)
-gösterir. IDLE, DONE, APPROVAL ve ERROR rotasyona girmez.
+While working, the screen shows the primary screen (THINK/TOOL) for 7 seconds and
+statistics (TOKENS/SPLIT) for 4 seconds. IDLE, DONE, APPROVAL and ERROR are not part
+of the rotation.
 
-## Veri kaynakları
+## Data sources
 
-| Veri | Kaynak |
+| Data | Source |
 |---|---|
-| Araç adı + parametre | Claude `PreToolUse` hook payload'ı |
-| Tur başlangıcı/bitişi | `UserPromptSubmit`, `Stop` |
-| İzin isteği | `Notification` |
-| Token, maliyet, context % | `statusLine` JSON (`cost`, `context_window`) |
-| Satır değişimi | `cost.total_lines_added/removed` |
-| Codex token + kota | `~/.codex/sessions/**/rollout-*.jsonl.zst` → `token_count` |
-| Codex tur sonu | `config.toml` → `notify` |
+| Tool name + parameters | Claude `PreToolUse` hook payload |
+| Turn start/end | `UserPromptSubmit`, `Stop` |
+| Approval request | `Notification` |
+| Tokens, cost, context % | `statusLine` JSON (`cost`, `context_window`) |
+| Line changes | `cost.total_lines_added/removed` |
+| Codex tokens + quota | `~/.codex/sessions/**/rollout-*.jsonl` → `token_count` |
+| Codex turn end | `task_complete` in the rollout (no `notify` needed) |
 
-## Neden bu kadar az ekran
+## Why so few screens
 
-64×32'de aynı anda tek şey anlatılır. Her ekran tek bir soruyu yanıtlar:
-*Ne yapıyor?* (TOOL) · *Ne kadar sürdü?* (THINK/DONE) · *Ne kadar tuttu?*
-(TOKENS) · *Bekliyor mu?* (APPROVAL). Daha fazlası, uzaktan okunamayan
-bir panoya dönüşür.
+64×32 can tell one thing at a time. Every screen answers one question:
+*What is it doing?* (TOOL) · *How long did it take?* (THINK/DONE) · *How much did
+it cost?* (TOKENS) · *Is it waiting for me?* (APPROVAL). More than that turns into
+a dashboard nobody can read from across the room.
