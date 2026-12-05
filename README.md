@@ -227,3 +227,5 @@ rejected with `401` when the token is missing or wrong.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+Türkçe dokümantasyon: [docs/README.tr.md](docs/README.tr.md).

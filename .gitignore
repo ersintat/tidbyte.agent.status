@@ -6,6 +6,7 @@ __pycache__/
 # local secrets and runtime state
 handoff.json
 client.json
+CLIENT_HANDOFF.md
 quota.json
 state/
 *.log
