@@ -191,8 +191,8 @@ def claude_transcript_stats(transcript_path: str) -> Dict[str, Any]:
                 )
             if real:
                 turn_out = 0
-        elif typ == "api-request-blob":
-            body = d.get("message")
+        elif typ in ("api-request", "api-request-blob"):
+            body = d.get("params") if typ == "api-request" else d.get("message")
             if isinstance(body, dict):
                 oc = body.get("output_config")
                 if isinstance(oc, dict) and oc.get("effort"):
@@ -388,25 +388,25 @@ def _codex_detail(p: Dict[str, Any]) -> str:
     return re.sub(r"\s+", " ", str(raw or "")).strip()[:19]
 
 
-_MODEL_CACHE: Dict[str, str] = {}
+_TURN_CACHE: Dict[str, tuple] = {}
 
 
-def _codex_model(path: str, max_bytes: int = 4_000_000) -> str:
-    """Model name from the last turn_context. Scans backwards if it is not in the tail.
+def _codex_turn_context(path: str, max_bytes: int = 4_000_000):
+    """(model, effort) from the last turn_context, scanning backwards if needed.
 
     In long sessions the turn_context at the start of a turn falls outside the
     512 KB tail, so the result is cached once per session.
     """
-    if path in _MODEL_CACHE:
-        return _MODEL_CACHE[path]
+    if path in _TURN_CACHE:
+        return _TURN_CACHE[path]
     if path.endswith(".zst"):
-        return ""
-    model = ""
+        return ("", "")
+    model = effort = ""
     try:
         size = os.path.getsize(path)
         pos, scanned, chunk = size, 0, 1_000_000
         with open(path, "rb") as fh:
-            while pos > 0 and scanned < max_bytes and not model:
+            while pos > 0 and scanned < max_bytes and not (model or effort):
                 start = max(0, pos - chunk)
                 fh.seek(start)
                 text = fh.read(pos - start).decode("utf-8", "ignore")
@@ -417,17 +417,20 @@ def _codex_model(path: str, max_bytes: int = 4_000_000) -> str:
                         d = json.loads(line)
                     except Exception:
                         continue
-                    m = (d.get("payload") or {}).get("model")
-                    if m:
-                        model = str(m)[:16]
+                    p = d.get("payload") or {}
+                    if p.get("model"):
+                        model = str(p["model"])[:16]
+                    if p.get("effort"):
+                        effort = str(p["effort"])[:8]
+                    if model or effort:
                         break
                 scanned += pos - start
                 pos = start
     except Exception:
-        model = ""
-    if model:
-        _MODEL_CACHE[path] = model
-    return model
+        model = effort = ""
+    if model or effort:
+        _TURN_CACHE[path] = (model, effort)
+    return (model, effort)
 
 
 def codex_activity(path: Optional[str] = None) -> Dict[str, Any]:
@@ -474,10 +477,12 @@ def codex_activity(path: Optional[str] = None) -> Dict[str, Any]:
                            detail=_codex_detail(p))
             elif pt in ("function_call_output", "custom_tool_call_output"):
                 out.update(phase="thinking")
-    if out and not out.get("model"):
-        m = _codex_model(path)
-        if m:
+    if out and not (out.get("model") and out.get("effort")):
+        m, e = _codex_turn_context(path)
+        if m and not out.get("model"):
             out["model"] = m
+        if e and not out.get("effort"):
+            out["effort"] = e
     return out
 
 
