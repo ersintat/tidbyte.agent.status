@@ -138,6 +138,21 @@ export function apply(ctx, config = {}) {
     return next()
   })
 
+  // Selected model + reasoning effort for every step (effort may be an adapter default)
+  ctx.on('agent/pre-step', (payload, next) => {
+    try {
+      const sel = (payload && payload.modelSelection) || {}
+      if (sel.model) {
+        currentModel = String(sel.model).toUpperCase()
+        const effort = sel.reasoningEffort ? String(sel.reasoningEffort) : ''
+        if (effort) emit({ effort })
+      }
+    } catch {
+      /* swallow */
+    }
+    return next()
+  })
+
   // Session running / idle
   ctx.on('agent/status', (payload) => {
     try {
