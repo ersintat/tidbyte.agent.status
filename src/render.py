@@ -177,6 +177,11 @@ def fmt_tokens(n):
     return f"{n/1_000_000:.2f}M"
 
 
+def money(s):
+    """Cost string, or empty when the client does not report cost."""
+    return f"${s.cost_usd:.2f}" if s.cost_usd > 0 else ""
+
+
 def fmt_secs(s):
     if s < 60:
         return f"0:{s:02d}"
@@ -365,13 +370,13 @@ def scr_tool(s, f, n):
 def scr_tokens(s, f, n):
     img, d = blank()
     c = accent(s)
-    head(img, s, "TOK", f"${s.cost_usd:.2f}", DIM, c)
+    head(img, s, "TOK", money(s), DIM, c)
     total = s.tokens_in + s.tokens_out
     text(img, W // 2, 8, fmt_tokens(total), WHITE, scale=2, anchor="c", maxw=62)
-    text(img, 0, 23, f"CTX {int(s.context_pct*100)}%", MID)
-    pass
-    col = GREEN if s.context_pct < 0.6 else AMBER if s.context_pct < 0.85 else RED
-    bar(img, (0, 30, W - 1, 31), s.context_pct, col)
+    if s.context_pct > 0:                     # unknown for some clients
+        text(img, 0, 23, f"CTX {int(s.context_pct*100)}%", MID)
+        col = GREEN if s.context_pct < 0.6 else AMBER if s.context_pct < 0.85 else RED
+        bar(img, (0, 30, W - 1, 31), s.context_pct, col)
     return img
 
 
@@ -379,14 +384,15 @@ def scr_split(s, f, n):
     """Token breakdown: input vs output, animated counters."""
     img, d = blank()
     c = accent(s)
-    head(img, s, "SPLIT", f"${s.cost_usd:.2f}", DIM, c)
+    head(img, s, "SPLIT", money(s), DIM, c)
     text(img, 0, 8, "IN", DIM)
     text(img, 0, 16, "OUT", DIM)
     text(img, W, 8, fmt_tokens(s.tokens_in), MID, anchor="r")
     text(img, W, 16, fmt_tokens(s.tokens_out), c, anchor="r")
-    col = GREEN if s.context_pct < 0.6 else AMBER if s.context_pct < 0.85 else RED
-    text(img, W // 2, 24, f"CTX {int(s.context_pct*100)}%", lerp(MID, BG, 0.3), anchor="c", maxw=62)
-    bar(img, (0, 31, W - 1, 31), s.context_pct, col)
+    if s.context_pct > 0:                     # unknown for some clients
+        col = GREEN if s.context_pct < 0.6 else AMBER if s.context_pct < 0.85 else RED
+        text(img, W // 2, 24, f"CTX {int(s.context_pct*100)}%", lerp(MID, BG, 0.3), anchor="c", maxw=62)
+        bar(img, (0, 31, W - 1, 31), s.context_pct, col)
     return img
 
 
@@ -402,7 +408,7 @@ def scr_done(s, f, n):
     if s.files_added or s.files_removed:
         text(img, W, 9, f"+{s.files_added}", GREEN, anchor="r")
         text(img, W, 17, f"-{s.files_removed}", RED, anchor="r")
-    text(img, 0, 25, f"${s.cost_usd:.2f}", MID)
+    text(img, 0, 25, money(s), MID)
     text(img, W, 25, f"{s.turns}T", MID, anchor="r")
     return img
 
