@@ -285,7 +285,7 @@ def draw_logo(img, x, y, agent, color, size=16):
 class State:
     agent: str = "claude"
     phase: str = "idle"
-    model: str = "sonnet-5.5"
+    model: str = ""
     project: str = "obsidian"
     tool: str = ""
     detail: str = ""
@@ -345,7 +345,7 @@ def scr_thinking(s, f, n):
         cx = 27 + i * 12
         d.rectangle((cx - r, cy - r, cx + r, cy + r),
                     fill=lerp(FAINT, c, 0.35 + 0.65 * abs(math.sin(ph * math.pi))))
-    text(img, W // 2, 24, s.model, lerp(MID, BG, 0.15), anchor="c", maxw=62)
+    text(img, W // 2, 24, s.model or s.agent, lerp(MID, BG, 0.15), anchor="c", maxw=62)
     return img
 
 

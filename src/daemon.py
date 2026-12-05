@@ -444,9 +444,19 @@ class Handler(BaseHTTPRequestHandler):
             agent = str(payload.get("agent") or "dsh")[:8]
             slot_for(host, agent).apply(payload)
         elif p in ("/claude/hook", "/hook"):
-            slot_for(host, "claude").apply(collect.parse_claude_hook(payload))
+            ev = collect.parse_claude_hook(payload)
+            tp = payload.get("transcript_path") or payload.get("transcriptPath") or ""
+            label = _model_label(collect.claude_transcript_model(tp)) if tp else ""
+            if label:
+                ev["model"] = label
+            slot_for(host, "claude").apply(ev)
         elif p in ("/claude/status", "/status"):
             ev = collect.parse_statusline(payload)
+            if not ev.get("model"):
+                tp = payload.get("transcript_path") or ""
+                label = _model_label(collect.claude_transcript_model(tp)) if tp else ""
+                if label:
+                    ev["model"] = label
             slot_for(host, "claude").apply(ev)
         elif p in ("/codex/notify", "/codex"):
             cslot = slot_for(host, "codex")
@@ -463,6 +473,24 @@ class Handler(BaseHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
         self.end_headers()
+
+
+def _model_label(raw: str) -> str:
+    """'claude-opus-5-5' → 'OPUS-5.5' (fits the 5x7 display)."""
+    s = str(raw or "").strip().lower()
+    if not s:
+        return ""
+    if s.startswith("claude-"):
+        s = s[len("claude-"):]
+    parts = [p for p in s.replace("_", "-").split("-") if p]
+    parts = [p for p in parts if not (p.isdigit() and len(p) >= 6)]   # date suffix
+    alpha = [p for p in parts if p.isalpha()]
+    nums = [p for p in parts if p.isdigit()]
+    family = alpha[0] if alpha else (parts[0] if parts else s)
+    label = family.upper()
+    if nums:
+        label += "-" + ".".join(nums[:2])
+    return label[:16]
 
 
 def _hostname() -> str:

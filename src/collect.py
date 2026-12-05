@@ -153,6 +153,35 @@ def parse_statusline(payload: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def claude_transcript_model(transcript_path: str) -> str:
+    """Latest model name from a Claude Code transcript tail.
+
+    The statusLine carries the model when the client renders one; the desktop
+    entrypoint does not, so the transcript is the reliable source.
+    """
+    if not transcript_path or not os.path.exists(transcript_path):
+        return ""
+    try:
+        with open(transcript_path, "rb") as fh:
+            fh.seek(0, os.SEEK_END)
+            size = fh.tell()
+            fh.seek(max(0, size - 256_000))
+            lines = fh.read().decode("utf-8", "ignore").splitlines()
+    except Exception:
+        return ""
+    for line in reversed(lines):
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        if d.get("type") != "assistant":
+            continue
+        m = (d.get("message") or {}).get("model") or ""
+        if m:
+            return str(m)
+    return ""
+
+
 def claude_turn_stats(transcript_path: str) -> Dict[str, Any]:
     """Sum usage over one turn from the transcript tail (fallback path)."""
     if not transcript_path or not os.path.exists(transcript_path):
