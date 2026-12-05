@@ -39,7 +39,7 @@ function target(config = {}) {
 }
 
 function send(t, body) {
-  const payload = { host: t.label, agent: 'dsh', model: t.model, ...body }
+  const payload = { host: t.label, agent: 'dsh', ...body }
   if (payload.detail) payload.detail = String(payload.detail).slice(0, 24)
   if (payload.subdetail) payload.subdetail = String(payload.subdetail).slice(0, 24)
   try {
@@ -93,6 +93,7 @@ function shortTool(name) {
 
 export function apply(ctx, config = {}) {
   const t = target(config)
+  let currentModel = t.model
   let doneAt = 0
   let lastKey = ''
   let turnNo = -1
@@ -101,10 +102,11 @@ export function apply(ctx, config = {}) {
 
   const emit = (body) => {
     try {
-      const key = JSON.stringify(body)
+      const payload = { model: currentModel, ...body }
+      const key = JSON.stringify(payload)
       if (key === lastKey) return
       lastKey = key
-      send(t, body)
+      send(t, payload)
     } catch {
       /* yut */
     }
@@ -192,7 +194,16 @@ export function apply(ctx, config = {}) {
   // Token counter: current context input + cumulative output within the turn
   ctx.on('session/event', (session, event) => {
     try {
-      if (!event || event.type !== 'assistant/message') return
+      if (!event) return
+      if (event.type === 'request/header') {
+        // The request header carries the real model and reasoning effort.
+        const cfg = (event.data && event.data.header && event.data.header.config) || {}
+        if (cfg.model) currentModel = String(cfg.model).toUpperCase()
+        const effort = cfg.reasoningEffort ? String(cfg.reasoningEffort) : ''
+        if (cfg.model || effort) emit(effort ? { effort } : {})
+        return
+      }
+      if (event.type !== 'assistant/message') return
       const data = event.data || {}
       if (typeof data.turn === 'number' && data.turn !== turnNo) {
         turnNo = data.turn

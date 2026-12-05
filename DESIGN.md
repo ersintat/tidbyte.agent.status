@@ -35,7 +35,8 @@ glances at the desk sees the screen is alive without it demanding attention.
 
 ### 2. THINK — "the model is thinking"
 `THINK` plus elapsed time in the header. In the middle, three phase-shifted pulsing
-squares; below, the model name (`SONNET-5.5`, `GPT-6.1`); at the bottom, a 16-bar
+squares; below, the model name with its reasoning effort (`OPUS-5.5 M`, `GPT-6.2 M`,
+`DEEPSEEK H`); at the bottom, a 16-bar
 equalizer. The equalizer gives a constant "brain working" motion, and watching it is
 pleasant as the thinking time grows.
 

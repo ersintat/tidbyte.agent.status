@@ -195,6 +195,31 @@ def short_agent(agent: str) -> str:
     return {"claude": "CLA", "codex": "COD", "dsh": "DSH", "deepseek": "DSH"}.get(a, a[:3].upper())
 
 
+_EFFORT = {"minimal": "L", "low": "L", "medium": "M", "high": "H",
+           "xhigh": "X", "max": "X", "none": "", "off": ""}
+
+
+def model_text(s):
+    """Model name plus a one-letter reasoning effort, fitted to 10 chars."""
+    def shorten(text):
+        if "-" in text:
+            return text.rsplit("-", 1)[0]
+        if " " in text:
+            return text.split(" ", 1)[0]
+        return text
+
+    base = (s.model or s.agent or "").upper()
+    if len(base) > 10:
+        base = shorten(base)[:10]
+    eff = _EFFORT.get((s.effort or "").lower(), (s.effort or "").upper()[:1])
+    if not eff:
+        return base[:10]
+    full = f"{base} {eff}"
+    if len(full) <= 10:
+        return full
+    return f"{shorten(base)} {eff}"[:10]
+
+
 def accent(s):
     a = (s.agent or "").lower()
     if a == "codex":
@@ -291,6 +316,7 @@ class State:
     agent: str = "claude"
     phase: str = "idle"
     model: str = ""
+    effort: str = ""
     project: str = "obsidian"
     tool: str = ""
     detail: str = ""
@@ -350,7 +376,7 @@ def scr_thinking(s, f, n):
         cx = 27 + i * 12
         d.rectangle((cx - r, cy - r, cx + r, cy + r),
                     fill=lerp(FAINT, c, 0.35 + 0.65 * abs(math.sin(ph * math.pi))))
-    text(img, W // 2, 24, s.model or s.agent, lerp(MID, BG, 0.15), anchor="c", maxw=62)
+    text(img, W // 2, 24, model_text(s), lerp(MID, BG, 0.15), anchor="c", maxw=62)
     return img
 
 

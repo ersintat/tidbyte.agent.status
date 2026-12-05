@@ -170,6 +170,7 @@ def claude_transcript_stats(transcript_path: str) -> Dict[str, Any]:
     except Exception:
         return {}
     model = ""
+    effort = ""
     ctx = 0
     turn_out = 0
     for line in lines:
@@ -190,6 +191,12 @@ def claude_transcript_stats(transcript_path: str) -> Dict[str, Any]:
                 )
             if real:
                 turn_out = 0
+        elif typ == "api-request-blob":
+            body = d.get("message")
+            if isinstance(body, dict):
+                oc = body.get("output_config")
+                if isinstance(oc, dict) and oc.get("effort"):
+                    effort = str(oc["effort"])
         elif typ == "assistant":
             if msg.get("model"):
                 model = str(msg["model"])
@@ -202,6 +209,8 @@ def claude_transcript_stats(transcript_path: str) -> Dict[str, Any]:
     out: Dict[str, Any] = {"tokens_out": turn_out}
     if model:
         out["model"] = model
+    if effort:
+        out["effort"] = effort
     if ctx:
         out["tokens_in"] = ctx
     return out
@@ -447,6 +456,8 @@ def codex_activity(path: Optional[str] = None) -> Dict[str, Any]:
         if t == "turn_context":
             if p.get("model"):
                 out["model"] = str(p["model"])[:16]
+            if p.get("effort"):
+                out["effort"] = str(p["effort"])[:8]
         elif t == "event_msg":
             pt = p.get("type")
             if pt == "task_started":

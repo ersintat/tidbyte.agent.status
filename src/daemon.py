@@ -138,7 +138,7 @@ class Slot:
                 st.phase = phase
             if ev.get("balance"):
                 st.balance = str(ev["balance"])[:8]
-            for k in ("tool", "detail", "subdetail", "model", "project"):
+            for k in ("tool", "detail", "subdetail", "model", "effort", "project"):
                 if ev.get(k):
                     setattr(st, k, ev[k])
             for k in ("tokens_in", "tokens_out", "cost_usd", "context_pct",
@@ -484,6 +484,8 @@ def _claude_transcript_fields(payload) -> dict:
     out = {}
     if st.get("model"):
         out["model"] = _model_label(st["model"])
+    if st.get("effort"):
+        out["effort"] = st["effort"]
     if st.get("tokens_in"):
         out["tokens_in"] = st["tokens_in"]
     if "tokens_out" in st:
