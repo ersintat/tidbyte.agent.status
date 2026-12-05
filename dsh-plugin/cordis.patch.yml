@@ -1,0 +1,8 @@
+- insert:
+    - id: tidbyt-agents-bridge
+      name: '@ersintat/dsh-tidbyt-agents'
+      config:
+        url: ''
+        token: ''
+        label: ''
+        model: 'DEEPSEEK'

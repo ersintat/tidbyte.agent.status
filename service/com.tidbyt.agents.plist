@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  launchd şablonu. install-service.sh bunu doldurup kurar:
+      ./service/install-service.sh
+  Kaldırmak için:
+      launchctl bootout gui/$(id -u)/com.tidbyt.agents
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.tidbyt.agents</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>__PYTHON__</string>
+        <string>__PROJECT__/src/daemon.py</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>__PROJECT__</string>
+
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>__HOME__/Library/Logs/tidbyt-agents.log</string>
+    <key>StandardErrorPath</key>
+    <string>__HOME__/Library/Logs/tidbyt-agents.err</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>PYTHONUNBUFFERED</key>
+        <string>1</string>
+    </dict>
+</dict>
+</plist>

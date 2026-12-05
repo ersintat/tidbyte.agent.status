@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Tidbyt agent display",
+    "description": "Sends DeepSeek Harness tool calls, thinking, turn-end, approval moments and token counts to the Tidbyt agent status daemon.",
+    "detail": "docs/DETAIL.md"
+  }
+}

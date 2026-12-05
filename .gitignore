@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# local secrets and runtime state
+handoff.json
+client.json
+quota.json
+state/
+*.log
+
+# personal backups of source files
+*.bak-*
+src.bak-*/
+
+# generated previews
+previews/check-sheet.png
+
+# macOS
+.DS_Store
