@@ -228,12 +228,33 @@ def slot_for(host: str, agent: str) -> Slot:
     return slot
 
 
+AGENT_DWELL_SECS = 30          # keep one agent on screen at least this long
+AGENT_QUIET_SECS = 90          # an agent with no event for this long is idle
+DISPLAY_AGENT = {"key": None, "since": 0.0}
+
+
 def active_slot() -> Slot | None:
-    cand = [(s.last_event, s) for s in SLOTS.values() if s.last_event]
+    """Newest agent, with a dwell so two busy agents do not flap every event."""
+    now = time.time()
+    cand = [(s.last_event, k, s) for k, s in SLOTS.items() if s.last_event]
     if not cand:
+        DISPLAY_AGENT["key"] = None
         return None
     cand.sort(key=lambda x: x[0], reverse=True)
-    return cand[0][1]
+    newest_key, newest = cand[0][1], cand[0][2]
+    key = DISPLAY_AGENT["key"]
+    cur = SLOTS.get(key) if key else None
+    if cur is not None:
+        busy = cur.effective_phase() in ("tool", "writing", "thinking")
+        quiet = now - cur.last_event > AGENT_QUIET_SECS
+        if busy and not quiet and now - DISPLAY_AGENT["since"] < AGENT_DWELL_SECS:
+            return cur
+        if busy and not quiet and newest_key == key:
+            return cur
+    if newest_key != DISPLAY_AGENT["key"]:
+        DISPLAY_AGENT["key"] = newest_key
+        DISPLAY_AGENT["since"] = now
+    return newest
 
 
 IDLE_LOGO_SECS = 8
@@ -249,11 +270,19 @@ LAST_AGENT = {"name": "claude"}
 LAST_QUOTA: dict = {}
 
 
+ACTIVE_WINDOW_SECS = 900       # an agent counts as active for 15 minutes
+
+
 def _agents_in_play() -> list:
-    """The idle loop always visits all three agents; extras are appended at the end."""
-    out = list(IDLE_ORDER)
+    """Only recently active agents get an idle LIMITS screen."""
+    now = time.time()
+    out = []
+    for agent in IDLE_ORDER:
+        if any(s.agent == agent and s.last_event and now - s.last_event < ACTIVE_WINDOW_SECS
+               for s in SLOTS.values()):
+            out.append(agent)
     for slot in SLOTS.values():
-        if slot.agent not in out:
+        if slot.agent not in out and slot.last_event and now - slot.last_event < ACTIVE_WINDOW_SECS:
             out.append(slot.agent)
     return out
 
