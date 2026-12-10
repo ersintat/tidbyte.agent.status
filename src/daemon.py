@@ -333,16 +333,21 @@ def _idle_plan(dt: float):
 
 
 def _state_for(agent: str):
+    # Several machines can run the same agent; show the one that spoke last,
+    # otherwise a stale client slot wins over the active local one.
+    best = None
     for slot in SLOTS.values():
-        if slot.agent == agent:
-            st = slot.state
-            q = _fresh_quota(slot)
-            if q != st.quota:
-                st = copy.copy(st)
-                st.quota = q
-            if agent in ("dsh", "deepseek") and BALANCE["text"]:
-                st.balance = BALANCE["text"]
-            return st
+        if slot.agent == agent and (best is None or slot.last_event > best.last_event):
+            best = slot
+    if best is not None:
+        st = best.state
+        q = _fresh_quota(best)
+        if q != st.quota:
+            st = copy.copy(st)
+            st.quota = q
+        if agent in ("dsh", "deepseek") and BALANCE["text"]:
+            st.balance = BALANCE["text"]
+        return st
     st = render.State(agent=agent, phase="idle", model="")
     if agent in ("dsh", "deepseek") and BALANCE["text"]:
         st.balance = BALANCE["text"]
