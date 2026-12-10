@@ -67,7 +67,9 @@ interrupts the rotation: an approval request must not be missed.
 
 ### 8. QUOTA — "quota"
 `5H` and `7D` bars. On Codex they come from the `rate_limits` field; on Claude from
-the statusline rate-limit field.
+the statusline rate-limit field. A sample older than 30 minutes (5 h window) or
+24 hours (weekly) is treated as unknown and the screen shows `NO DATA` instead of a
+stale percentage.
 
 ### 9. ERROR
 A red frame and a cross. Not for a broken hook chain, but when a tool reports an

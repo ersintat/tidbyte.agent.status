@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import copy
 import hashlib
 import json
 import os
@@ -114,6 +115,7 @@ class Slot:
         self.last_event = 0.0
         self.tool_count = 0
         self.done_until = 0.0
+        self.quota_at = 0.0
         self.lock = threading.Lock()
 
     def elapsed(self) -> int:
@@ -150,6 +152,7 @@ class Slot:
                 st.usage7d = int(ev["usage"].get("d7") or 0)
             if ev.get("quota"):
                 st.quota.update(ev["quota"])
+                self.quota_at = now
                 _save_quota()
                 LAST_QUOTA.setdefault(self.agent, {}).update(st.quota)
             if ev.get("host"):
@@ -174,13 +177,29 @@ BALANCE = {"text": ""}
 QUOTA_FILE = os.path.join(CFG_DIR, "quota.json")
 
 
+QUOTA_TTL = {"session": 30 * 60, "week": 24 * 3600}
+
+
 def _save_quota():
     try:
         os.makedirs(CFG_DIR, exist_ok=True)
-        data = {k: v.state.quota for k, v in SLOTS.items() if v.state.quota}
+        data = {k: {"quota": v.state.quota, "at": v.quota_at}
+                for k, v in SLOTS.items() if v.state.quota}
         json.dump(data, open(QUOTA_FILE, "w"))
     except Exception as exc:
         print(f"[quota] write failed: {exc}", file=sys.stderr)
+
+
+def _fresh_quota(slot) -> dict:
+    """Only show quota samples young enough to mean something."""
+    if not slot.state.quota:
+        return {}
+    age = time.time() - slot.quota_at
+    out = {}
+    for win, ttl in QUOTA_TTL.items():
+        if win in slot.state.quota and age <= ttl:
+            out[win] = slot.state.quota[win]
+    return out
 
 
 def _load_quota():
@@ -291,7 +310,7 @@ def _has_data(agent: str) -> bool:
     for slot in SLOTS.values():
         if slot.agent == agent:
             st = slot.state
-            if st.quota or st.usage7d:
+            if _fresh_quota(slot) or st.usage7d:
                 return True
             if agent in ("dsh", "deepseek") and (st.balance or BALANCE["text"]):
                 return True
@@ -317,6 +336,10 @@ def _state_for(agent: str):
     for slot in SLOTS.values():
         if slot.agent == agent:
             st = slot.state
+            q = _fresh_quota(slot)
+            if q != st.quota:
+                st = copy.copy(st)
+                st.quota = q
             if agent in ("dsh", "deepseek") and BALANCE["text"]:
                 st.balance = BALANCE["text"]
             return st
@@ -592,10 +615,17 @@ def main():
 
     cfg = load_cfg()
     port = a.port or cfg["daemon"]["port"]
-    for key, q in (_load_quota() or {}).items():
+    for key, val in (_load_quota() or {}).items():
         host, _, agent = key.partition("|")
+        if isinstance(val, dict) and "quota" in val:
+            q = val.get("quota") or {}
+            at = float(val.get("at") or 0)
+        else:
+            q, at = (val if isinstance(val, dict) else {}), 0.0
         if q:
-            slot_for(host or "local", agent or "claude").state.quota.update(q)
+            slot = slot_for(host or "local", agent or "claude")
+            slot.state.quota.update(q)
+            slot.quota_at = at
     disp = Display(cfg, preview_only=a.preview)
     Handler.display = disp
 

@@ -42,7 +42,7 @@ HUB MACHINE                              CLIENT MACHINE(S)
 | Counters | `TOKENS` / `SPLIT` with context bar |
 | Turn finished | `DONE` with a drawn check mark |
 | Needs approval | `NEEDS OK` pulsing amber frame (interrupts the rotation) |
-| Limits / balance | 5 h and weekly quota bars, or DeepSeek balance |
+| Limits / balance | 5 h and weekly quota bars, or DeepSeek balance (only when the sample is recent: 30 min for the 5 h window, 24 h for the weekly one; otherwise `NO DATA`) |
 
 Agent colours: Claude terracotta, Codex green, DSH violet.
 
