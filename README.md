@@ -42,7 +42,7 @@ HUB MACHINE                              CLIENT MACHINE(S)
 | Counters | `TOKENS` / `SPLIT` with context bar |
 | Turn finished | `DONE` with a drawn check mark |
 | Needs approval | `NEEDS OK` pulsing amber frame (interrupts the rotation) |
-| Limits / balance | 5 h and weekly quota bars, or DeepSeek balance (only when the sample is recent: 30 min for the 5 h window, 24 h for the weekly one; otherwise `NO DATA`) |
+| Limits / balance | 5 h and weekly quota bars (mapped by the window length each provider reports), or DeepSeek balance. Only recent samples are shown (30 min for the 5 h window, 24 h for the weekly one); a plan without a 5 h window shows a single `7D` bar. |
 
 Agent colours: Claude terracotta, Codex green, DSH violet.
 

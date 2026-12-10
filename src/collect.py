@@ -315,6 +315,25 @@ def _tail_rollout(path: str, max_bytes: int = 512_000) -> str:
         return ""
 
 
+def _quota_window(entry, fallback):
+    """Map a Codex rate-limit entry to 'session' (5h) or 'week' by its window."""
+    if not isinstance(entry, dict):
+        return None
+    if entry.get("used_percent") is None:
+        return None
+    wm = entry.get("window_minutes")
+    try:
+        wm = int(wm) if wm is not None else None
+    except Exception:
+        wm = None
+    if wm is not None:
+        if wm <= 360:
+            return "session"
+        if wm >= 1440:
+            return "week"
+    return fallback
+
+
 def codex_stats(path: Optional[str] = None) -> Dict[str, Any]:
     """Newest token_count event: usage + rate limits (5h/weekly windows)."""
     path = path or codex_latest_rollout()
@@ -344,12 +363,12 @@ def codex_stats(path: Optional[str] = None) -> Dict[str, Any]:
                 }
             rl = p.get("rate_limits") or {}
             if rl:
-                prim = rl.get("primary") or {}
-                sec = rl.get("secondary") or {}
-                limits = {
-                    "session": float(prim.get("used_percent") or 0) / 100.0,
-                    "week": float(sec.get("used_percent") or 0) / 100.0,
-                }
+                # Codex reports the window length; do not assume primary = 5h.
+                for name, entry in (("session", rl.get("primary")),
+                                    ("week", rl.get("secondary"))):
+                    win = _quota_window(entry, name)
+                    if win:
+                        limits[win] = float(entry["used_percent"]) / 100.0
     out: Dict[str, Any] = {"agent": "codex", "model": model}
     out.update(usage)
     if limits:

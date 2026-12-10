@@ -453,7 +453,11 @@ def scr_quota(s, f, n):
     img, d = blank()
     c = accent(s)
     head(img, s, "QUOTA", s.host or "", DIM)
-    rows = [("5H", s.quota.get("session", 0.0)), ("7D", s.quota.get("week", 0.0))]
+    rows = []
+    if "session" in s.quota:
+        rows.append(("5H", s.quota["session"]))
+    if "week" in s.quota:
+        rows.append(("7D", s.quota["week"]))
     for i, (lab, pct) in enumerate(rows):
         y = 10 + i * 11
         text(img, 0, y, lab, MID)
@@ -530,7 +534,11 @@ def scr_limits(s, f, n):
             text(img, W // 2, 12, "NO DATA", MID, anchor="c")
             text(img, W // 2, 22, s.agent, lerp(MID, BG, 0.35), anchor="c")
         return img
-    rows = [("5H", s.quota.get("session", 0.0)), ("7D", s.quota.get("week", 0.0))]
+    rows = []
+    if "session" in s.quota:
+        rows.append(("5H", s.quota["session"]))
+    if "week" in s.quota:
+        rows.append(("7D", s.quota["week"]))
     for i, (lab, pct) in enumerate(rows):
         y = 11 + i * 11
         text(img, 0, y, lab, MID)
